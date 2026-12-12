@@ -75,7 +75,9 @@ sequenceDiagram
 
 ## 1. Cài đặt (≈ 5 phút)
 
-Yêu cầu Python 3.11–3.14, trình duyệt Chrome/Edge có micro, và **một OpenAI API key**.
+Yêu cầu Python 3.11–3.14, Ollama, trình duyệt Chrome/Edge có micro và khoảng 3 GB dung
+lượng để tải model `qwen3:4b`. LLM, Whisper STT và Piper TTS chạy local, không cần API key.
+Lần đầu chạy cần internet để tải các model.
 
 macOS / Linux (bash):
 
@@ -86,7 +88,10 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e ".[dev]"
 cp .env.example .env
+ollama pull qwen3:4b
 ```
+
+Cài Ollama theo hướng dẫn chính thức cho hệ điều hành của bạn trước khi chạy lệnh `ollama pull`.
 
 Windows (PowerShell):
 
@@ -97,11 +102,14 @@ py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev]"
 Copy-Item .env.example .env
+winget install --id Ollama.Ollama
+ollama pull qwen3:4b
 ```
 
 Nếu PowerShell chặn `Activate.ps1`, chạy `Set-ExecutionPolicy -Scope Process RemoteSigned` rồi kích hoạt lại.
 
-Mở `.env`, thay `OPENAI_API_KEY=sk-replace_me` bằng key thật. Các giá trị khác giữ mặc định.
+Mở Ollama để dịch vụ chạy tại `http://localhost:11434`, sau đó cấu hình `.env` theo mẫu.
+Không cần điền `OPENAI_API_KEY` khi giữ nguyên provider local.
 
 Kiểm tra:
 
@@ -135,9 +143,9 @@ voice-agent eval                   # retrieval accuracy trên eval/questions.jso
 | --- | --- | --- |
 | Agent | `AGENT_NAME`, `AGENT_PERSONA`, `AGENT_GREETING`, `AGENT_LANGUAGE` | Tên, tính cách, câu chào, ngôn ngữ |
 | Kiến thức | `KNOWLEDGE_PATH`, `KB_TOP_K`, `KB_MIN_SCORE` | File tài liệu, số kết quả, ngưỡng "tìm thấy" |
-| LLM | `LLM_PROVIDER` (`openai`/`anthropic`), `LLM_MODEL`, `LLM_BASE_URL`, `LLM_TEMPERATURE`, `LLM_MAX_TOKENS` | `LLM_BASE_URL` dùng cho endpoint tương thích OpenAI (Groq, OpenRouter, Ollama…) |
-| STT | `STT_PROVIDER` (`openai`/`deepgram`), `STT_MODEL` | Nhận dạng giọng nói |
-| TTS | `TTS_PROVIDER` (`openai`/`cartesia`), `TTS_MODEL`, `TTS_VOICE`, `TTS_SPEED`, `TTS_INSTRUCTIONS` | Giọng đọc |
+| LLM | `LLM_PROVIDER` (`openai`/`anthropic`), `LLM_MODEL`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_TEMPERATURE`, `LLM_MAX_TOKENS` | Mẫu dùng Ollama local với model `qwen3:4b` |
+| STT | `STT_PROVIDER` (`openai`/`deepgram`/`whisper`), `STT_MODEL` | Whisper chạy local, model tải lần đầu |
+| TTS | `TTS_PROVIDER` (`openai`/`cartesia`/`piper`), `TTS_MODEL`, `TTS_VOICE`, `TTS_SPEED`, `TTS_INSTRUCTIONS` | Piper chạy local với voice tiếng Việt |
 | Turn-taking | `VAD_STOP_SECS`, `VAD_CONFIDENCE`, `ALLOW_INTERRUPTIONS` | Khi nào coi là nói xong, có cho ngắt lời không |
 
 Cách chỉnh từng tham số và trade-off: [`docs/02-tuning.md`](docs/02-tuning.md).

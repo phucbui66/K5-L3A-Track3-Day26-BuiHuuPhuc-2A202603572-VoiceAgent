@@ -1,34 +1,67 @@
-# Knowledge base mẫu — Voice Agent cơ bản
-
-Mỗi mục bắt đầu bằng "## Câu hỏi". Phần bên dưới là câu trả lời mà agent được phép dùng.
-Học viên thay file này bằng tài liệu của domain mình chọn (tối thiểu 15 mục).
+# Voice Agent — Kiến thức dành cho người dùng
 
 ## Voice agent là gì?
-Voice agent là hệ thống trò chuyện bằng giọng nói: nghe người dùng nói, hiểu ý định, có thể gọi công cụ để lấy thông tin, rồi trả lời lại bằng giọng nói theo thời gian thực.
+Voice agent là hệ thống trò chuyện bằng giọng nói. Hệ thống nghe người dùng nói, chuyển lời nói thành văn bản, hiểu câu hỏi, tra cứu tài liệu và đọc câu trả lời bằng giọng nói.
 
 ## Pipeline cascade STT LLM TTS hoạt động như thế nào?
-Pipeline cascade gồm ba bước nối tiếp. Speech-to-Text chuyển giọng nói thành văn bản, mô hình ngôn ngữ LLM đọc văn bản và tạo câu trả lời, sau đó Text-to-Speech đọc câu trả lời thành giọng nói. Ưu điểm là dễ thay từng thành phần và dễ debug.
+Pipeline cascade gồm ba bước nối tiếp. Speech-to-Text nhận dạng giọng nói thành văn bản, mô hình ngôn ngữ LLM suy nghĩ và tạo câu trả lời, sau đó Text-to-Speech tổng hợp câu trả lời thành âm thanh.
 
 ## Speech-to-Text STT là gì?
-Speech-to-Text, hay nhận dạng giọng nói, là mô hình chuyển âm thanh thành văn bản. Ví dụ Whisper, GPT-4o Transcribe hoặc Deepgram Nova. Chất lượng STT ảnh hưởng trực tiếp tới việc agent hiểu đúng câu hỏi.
+Speech-to-Text viết tắt là STT. Đây là công nghệ chuyển âm thanh nói thành văn bản. Trong dự án có thể dùng OpenAI gpt-4o-transcribe hoặc Deepgram Nova.
 
 ## Text-to-Speech TTS là gì?
-Text-to-Speech là mô hình tổng hợp giọng nói từ văn bản. Có thể chỉnh giọng đọc, tốc độ và phong cách. TTS dạng streaming giúp phát âm thanh ngay khi có câu đầu tiên, giảm thời gian chờ.
+Text-to-Speech viết tắt là TTS. Đây là công nghệ chuyển văn bản thành giọng nói. TTS có thể chỉnh giọng đọc, tốc độ và hướng dẫn cách phát âm.
 
 ## VAD phát hiện giọng nói là gì?
-VAD, viết tắt của Voice Activity Detection, xác định lúc nào người dùng đang nói và lúc nào im lặng. Dự án này dùng Silero VAD. Tham số stop secs quyết định im lặng bao lâu thì coi là người dùng đã nói xong.
+VAD viết tắt của Voice Activity Detection. VAD dùng Silero để phát hiện người dùng đang nói hay im lặng và quyết định khi nào một lượt nói đã kết thúc.
 
 ## Độ trễ latency trong voice agent là gì?
-Độ trễ là khoảng thời gian từ lúc người dùng ngừng nói đến lúc nghe được âm thanh đầu tiên của bot. Hội thoại tự nhiên cần độ trễ dưới khoảng một giây. Độ trễ gồm thời gian chờ VAD, STT, thời gian ra token đầu tiên của LLM và thời gian ra âm thanh đầu tiên của TTS.
+Độ trễ là khoảng thời gian từ lúc người dùng ngừng nói đến khi nghe thấy âm thanh đầu tiên của bot. Độ trễ gồm thời gian chờ VAD, STT, LLM, công cụ tra cứu và TTS.
 
 ## Làm sao để giảm độ trễ?
-Có thể giảm stop secs của VAD, chọn model LLM nhỏ và nhanh, giới hạn số token trả lời, dùng TTS streaming và đặt server gần người dùng. Đổi lại, stop secs quá nhỏ sẽ dễ cắt ngang khi người dùng ngập ngừng.
+Để giảm độ trễ, có thể tăng tốc độ phát hiện hết lượt, dùng model LLM nhỏ và nhanh, giới hạn số token trả lời, dùng TTS streaming và tối giản văn bản tìm kiếm.
+
+## VAD stop secs là gì và chỉnh thế nào?
+VAD_STOP_SECS là thời gian im lặng cần chờ trước khi coi người dùng đã nói xong. Giá trị mặc định là 0.2 giây. Giá trị nhỏ phản hồi nhanh nhưng dễ cắt lời; giá trị lớn phản hồi chậm hơn nhưng ít cắt lời ngập ngừng.
+
+## VAD confidence là gì?
+VAD_CONFIDENCE là ngưỡng tin cậy để phát hiện giọng nói. Ngưỡng cao giúp giảm kích hoạt nhầm do tiếng ồn, nhưng có thể bỏ sót giọng nhỏ hoặc xa micro.
 
 ## Barge-in hay ngắt lời là gì?
-Barge-in là khả năng người dùng nói chen ngang khi bot đang nói. Khi phát hiện người dùng nói, bot dừng phát âm thanh và lắng nghe câu mới. Trong dự án này bật tắt bằng biến ALLOW INTERRUPTIONS.
+Barge-in là tính năng cho người dùng nói chen ngang khi bot đang trả lời. Khi ALLOW_INTERRUPTIONS bằng true, bot dừng phát và lắng nghe câu mới.
 
-## Function calling giúp gì cho voice agent?
-Function calling cho phép LLM gọi công cụ như tra cứu tài liệu, kiểm tra đơn hàng hay đặt lịch. Nhờ vậy câu trả lời dựa trên dữ liệu thật thay vì mô hình tự đoán, giảm hiện tượng bịa thông tin.
+## Cách bật hoặc tắt ngắt lời?
+Bật ngắt lời bằng ALLOW_INTERRUPTIONS=true. Tắt bằng ALLOW_INTERRUPTIONS=false để bỏ qua mic khi bot đang nói. Bật ngắt lời thường tự nhiên hơn và nên dùng tai nghe để tránh bot nghe tiếng loa của chính nó.
 
-## Pipecat là gì?
-Pipecat là framework mã nguồn mở bằng Python để xây dựng voice agent thời gian thực. Pipecat ghép các thành phần như transport, STT, LLM, TTS thành một pipeline và hỗ trợ nhiều nhà cung cấp dịch vụ khác nhau.
+## Function calling gọi công cụ giúp gì?
+Function calling cho phép mô hình ngôn ngữ chủ động gọi tool. Với voice agent, tool search_knowledge tra cứu tài liệu để câu trả lời dựa trên dữ liệu thật thay vì mô hình tự đoán.
+
+## Tool search_knowledge hoạt động ra sao?
+Tool search_knowledge nhận câu truy vấn, chuẩn hoá tiếng Việt bỏ dấu, so khớp từ và cụm từ với heading cùng câu trả lời trong knowledge base, rồi trả về các mục phù hợp nhất.
+
+## Làm sao biết agent trả lời từ tài liệu?
+Agent phải gọi search_knowledge với câu hỏi kiến thức. Chỉ thông tin trong kết quả tool mới được dùng để trả lời. Nếu kết quả có found=false, agent sẽ từ chối thiếu thông tin thay vì bịa.
+
+## Pipecat là framework như thế nào?
+Pipecat là framework mã nguồn mở bằng Python để xây dựng ứng dụng hội thoại thời gian thực. Nó ghép transport, VAD, STT, LLM, tool và TTS thành một pipeline.
+
+## Pipecat chạy trên trình duyệt bằng WebRTC như thế nào?
+Âm thanh micro đi qua WebRTC tới pipeline Pipecat. VAD, STT, LLM, tool và TTS xử lý lượt hội thoại rồi gửi âm thanh trả lời ngược về loa của trình duyệt.
+
+## Cấu hình agent ở đâu?
+Cấu hình agent nằm trong file .env. Có thể chỉnh tên, tính cách, câu chào, ngôn ngữ, provider, model, giọng đọc, tốc độ và tham số turn-taking mà không sửa code.
+
+## Knowledge base FAQ được lưu ở đâu?
+Knowledge base mặc định nằm tại knowledge/faq.md. Biến KNOWLEDGE_PATH trong file .env có thể trỏ tới một file tài liệu Markdown khác.
+
+## Các tham số KB_TOP_K và KB_MIN_SCORE là gì?
+KB_TOP_K là số mục tra cứu tối đa được đưa cho LLM. KB_MIN_SCORE là ngưỡng điểm để một mục được coi là phù hợp. Ngưỡng cao an toàn hơn nhưng dễ bỏ sót; ngưỡng thấp trả lời nhiều hơn nhưng dễ khớp nhầm.
+
+## Cách tăng độ chính xác retrieval?
+Tăng độ chính xác bằng cách viết heading FAQ có nhiều cách diễn đạt và từ khoá người dùng thường nói. Có thể thêm tên gọi đồng nghĩa, tiếng Việt không dấu và điều chỉnh KB_TOP_K, KB_MIN_SCORE.
+
+## Retrieval accuracy là gì?
+Retrieval accuracy đo tỷ lệ câu hỏi trong bộ eval được tìm đúng heading mong muốn. Nó là phép đo offline phần tra cứu, không thay thế việc kiểm tra bằng giọng nói và TTS end-to-end.
+
+## Transcript hội thoại được lưu ở đâu?
+Transcript mỗi phiên được ghi dưới dạng JSON Lines tại thư mục logs, tên file có dạng transcript-session-id.jsonl. Trước khi đưa trích đoạn vào tài liệu đánh giá, phải xoá dữ liệu cá nhân nhạy cảm.

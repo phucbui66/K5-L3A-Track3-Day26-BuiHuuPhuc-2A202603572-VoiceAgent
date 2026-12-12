@@ -12,6 +12,57 @@ def test_defaults_only_need_openai_key(base_env):
     assert cfg.language == "vi"
     assert cfg.model_for("llm") == "gpt-4.1-mini"
 
+def test_llm_api_key_overrides_provider_key_without_affecting_speech_keys(base_env):
+    env = {
+        **base_env,
+        "LLM_API_KEY": "sk-openrouter-test",
+        "LLM_BASE_URL": "https://openrouter.ai/api/v1",
+    }
+    cfg = load_config(env)
+    cfg.validate()
+    assert cfg.llm_key() == "sk-openrouter-test"
+    assert cfg.api_key("openai") == base_env["OPENAI_API_KEY"]
+
+def test_local_ollama_configuration_validates_without_openai_key(base_env):
+    cfg = load_config(
+        {
+            "LLM_PROVIDER": "openai",
+            "LLM_MODEL": "qwen3:4b",
+            "LLM_BASE_URL": "http://localhost:11434/v1",
+            "LLM_API_KEY": "ollama",
+            "STT_PROVIDER": "whisper",
+            "TTS_PROVIDER": "piper",
+            "TTS_VOICE": "vi_VN-vais1000-medium",
+            "KNOWLEDGE_PATH": str(base_env["KNOWLEDGE_PATH"]),
+        }
+    )
+    cfg.validate()
+    assert cfg.llm_key() == "ollama"
+    assert cfg.api_key("openai") == ""
+
+def test_local_speech_providers_need_no_speech_api_keys(base_env):
+    cfg = load_config(
+        {
+            "LLM_PROVIDER": "openai",
+            "LLM_MODEL": "google/gemma-4-26b-a4b-it:free",
+            "LLM_BASE_URL": "https://openrouter.ai/api/v1",
+            "LLM_API_KEY": "openrouter-test-key",
+            "STT_PROVIDER": "whisper",
+            "STT_MODEL": "base",
+            "TTS_PROVIDER": "piper",
+            "TTS_VOICE": "vi_VN-vais1000-medium",
+            "KNOWLEDGE_PATH": str(base_env["KNOWLEDGE_PATH"]),
+        }
+    )
+    cfg.validate()
+    assert cfg.required_providers() == {"openai", "whisper", "piper"}
+    assert cfg.model_for("stt") == "base"
+
+
+def test_local_whisper_defaults_to_multilingual_base_model(base_env):
+    cfg = load_config({**base_env, "STT_PROVIDER": "whisper"})
+    assert cfg.model_for("stt") == "base"
+
 
 def test_missing_key_for_selected_provider_is_reported(base_env):
     env = {**base_env, "LLM_PROVIDER": "anthropic"}
@@ -70,7 +121,8 @@ def test_interruptions_flag(base_env, raw, expected):
 
 
 def test_summary_never_leaks_api_key(base_env):
-    cfg = load_config(base_env)
+    cfg = load_config({**base_env, "LLM_API_KEY": "sk-openrouter-secret"})
     rendered = repr(cfg) + str(cfg.summary())
     assert base_env["OPENAI_API_KEY"] not in rendered
+    assert "sk-openrouter-secret" not in rendered
     assert mask_secret("sk-replace_me") == "<chưa đặt>"

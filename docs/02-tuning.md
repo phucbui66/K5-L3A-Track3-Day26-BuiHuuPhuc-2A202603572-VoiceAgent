@@ -85,9 +85,14 @@ Kiểm tra nhanh một câu: `voice-agent ask "câu hỏi"` → xem điểm củ
 | Muốn | Đặt trong `.env` |
 | --- | --- |
 | Anthropic làm LLM | `LLM_PROVIDER=anthropic`, `LLM_MODEL=` (để trống), `ANTHROPIC_API_KEY=...` |
-| Endpoint tương thích OpenAI (Groq, OpenRouter, Ollama local) | `LLM_BASE_URL=...`, `LLM_MODEL=...`, `OPENAI_API_KEY=<key của endpoint đó>` |
+| Ollama local | `LLM_BASE_URL=http://localhost:11434/v1`, `LLM_MODEL=qwen3:4b`, `LLM_API_KEY=ollama`; chạy `ollama pull qwen3:4b` trước |
+| Endpoint tương thích OpenAI (Groq, OpenRouter) | `LLM_BASE_URL=...`, `LLM_MODEL=...`, `LLM_API_KEY=<key của endpoint đó>`; giữ `OPENAI_API_KEY` cho STT/TTS OpenAI |
 | Deepgram STT | `STT_PROVIDER=deepgram`, `STT_MODEL=nova-3`, `DEEPGRAM_API_KEY=...` |
 | Cartesia TTS | `TTS_PROVIDER=cartesia`, `TTS_VOICE=<voice id UUID>`, `CARTESIA_API_KEY=...` |
+| Whisper STT local | `STT_PROVIDER=whisper`, `STT_MODEL=base` (khuyến nghị CPU; `tiny` nhanh hơn nhưng giảm chất lượng; tải model lần đầu) |
+| Piper TTS local | `TTS_PROVIDER=piper`, `TTS_VOICE=vi_VN-vais1000-medium` (tải voice lần đầu; cần internet lúc tải) |
 
 Lưu ý: endpoint tương thích OpenAI phải hỗ trợ **function calling**, nếu không agent sẽ
 không gọi được `search_knowledge`. Kiểm tra từng provider có hỗ trợ tiếng Việt trước khi chọn.
+Piper tích hợp trong process qua extra `pipecat-ai[piper]` có giấy phép GPL-3.0; cân nhắc
+điều khoản này nếu phân phối ứng dụng. Whisper dùng Faster-Whisper chạy trên CPU ở cấu hình local.

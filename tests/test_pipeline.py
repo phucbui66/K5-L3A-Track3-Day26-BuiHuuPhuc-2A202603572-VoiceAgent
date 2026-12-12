@@ -6,6 +6,8 @@ Fail ở đây thường do (1) đổi provider mà chưa cập nhật services.
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 
 from voice_agent.config import load_config
@@ -55,6 +57,48 @@ def test_openai_compatible_base_url(base_env):
     cfg = load_config({**base_env, "LLM_BASE_URL": "http://localhost:11434/v1"})
     llm = build_llm(cfg, "x")
     assert "localhost:11434" in str(llm._client.base_url)
+
+def test_llm_uses_dedicated_openrouter_key(base_env):
+    cfg = load_config(
+        {
+            **base_env,
+            "LLM_API_KEY": "openrouter-test-key",
+            "LLM_BASE_URL": "https://openrouter.ai/api/v1",
+        }
+    )
+    llm = build_llm(cfg, "x")
+    assert llm._client.api_key == "openrouter-test-key"
+
+
+def test_local_whisper_and_piper_services_are_configured_without_loading_models(base_env):
+    cfg = load_config(
+        {
+            **base_env,
+            "LLM_MODEL": "google/gemma-4-26b-a4b-it:free",
+            "LLM_API_KEY": "openrouter-test-key",
+            "LLM_BASE_URL": "https://openrouter.ai/api/v1",
+            "STT_PROVIDER": "whisper",
+            "STT_MODEL": "base",
+            "TTS_PROVIDER": "piper",
+            "TTS_VOICE": "vi_VN-vais1000-medium",
+        }
+    )
+    cfg.validate()
+
+    with patch("pipecat.services.whisper.stt.WhisperSTTService") as whisper:
+        build_stt(cfg)
+        assert whisper.call_args.kwargs["device"] == "cpu"
+        whisper.Settings.assert_called_once_with(model="base", language="vi")
+
+    with patch("pipecat.services.piper.tts.PiperTTSService") as piper:
+        build_tts(cfg)
+        piper.Settings.assert_called_once_with(
+            voice="vi_VN-vais1000-medium",
+            speaker_id=None,
+            length_scale=1.0,
+            noise_scale=0.667,
+            noise_w_scale=0.8,
+        )
 
 
 def test_tool_registers_on_llm(base_env):

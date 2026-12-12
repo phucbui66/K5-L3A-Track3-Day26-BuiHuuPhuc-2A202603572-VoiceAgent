@@ -41,27 +41,35 @@ def cmd_check(args: argparse.Namespace) -> int:
         return 1
     print(f"\n✓ Cấu hình hợp lệ. Knowledge base: {len(kb)} mục.")
     if args.online:
+        targets = [
+            ("LLM", cfg.llm_provider, True),
+            ("STT", cfg.stt_provider, False),
+            ("TTS", cfg.tts_provider, False),
+        ]
         failed = 0
-        for provider in sorted(cfg.required_providers()):
-            ok, detail = ping_provider(cfg, provider)
+        for service, provider, use_llm_key in targets:
+            if provider in {"whisper", "piper"}:
+                print(f"✓ {service} ({provider}): chạy local, không cần API key")
+                continue
+            ok, detail = ping_provider(cfg, provider, use_llm_key=use_llm_key)
             failed += not ok
-            print(f"{'✓' if ok else '✗'} {provider}: {detail}")
+            print(f"{'✓' if ok else '✗'} {service} ({provider}): {detail}")
         if failed:
             return 1
     print("Chạy: voice-agent run")
     return 0
 
 
-def ping_provider(cfg, provider: str) -> tuple[bool, str]:
+def ping_provider(cfg, provider: str, *, use_llm_key: bool = False) -> tuple[bool, str]:
     """Gọi một API rẻ (liệt kê model) để xác nhận key dùng được. Không tốn token."""
     import httpx
 
-    key = cfg.api_key(provider)
+    key = cfg.llm_key() if use_llm_key else cfg.api_key(provider)
     requests = {
         "openai": (
             (
                 cfg.llm_base_url.rstrip("/")
-                if cfg.llm_base_url and provider == cfg.llm_provider
+                if use_llm_key and cfg.llm_base_url and provider == cfg.llm_provider
                 else "https://api.openai.com/v1"
             )
             + "/models",

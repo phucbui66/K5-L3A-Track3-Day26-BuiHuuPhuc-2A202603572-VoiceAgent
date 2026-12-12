@@ -5,8 +5,11 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from types import SimpleNamespace
+from unittest.mock import patch
 
-from voice_agent.cli import count_todos
+from voice_agent.cli import count_todos, ping_provider
+from voice_agent.config import load_config
 
 from .conftest import ROOT
 
@@ -40,3 +43,25 @@ def test_cli_output_survives_non_utf8_console(tmp_path):
     )
     assert b"UnicodeEncodeError" not in proc.stderr, proc.stderr.decode("utf-8", "replace")
     assert proc.returncode == 0
+
+
+def test_openrouter_and_openai_speech_keys_are_checked_separately(base_env):
+    cfg = load_config(
+        {
+            **base_env,
+            "OPENAI_API_KEY": "openai-audio-test-key",
+            "LLM_API_KEY": "openrouter-test-key",
+            "LLM_BASE_URL": "https://openrouter.ai/api/v1",
+        }
+    )
+    response = SimpleNamespace(status_code=200)
+    with patch("httpx.get", return_value=response) as get:
+        assert ping_provider(cfg, "openai", use_llm_key=True) == (True, "key hợp lệ")
+        llm_call = get.call_args
+        assert llm_call.args[0] == "https://openrouter.ai/api/v1/models"
+        assert llm_call.kwargs["headers"]["Authorization"] == "Bearer openrouter-test-key"
+
+        assert ping_provider(cfg, "openai") == (True, "key hợp lệ")
+        speech_call = get.call_args
+        assert speech_call.args[0] == "https://api.openai.com/v1/models"
+        assert speech_call.kwargs["headers"]["Authorization"] == "Bearer openai-audio-test-key"

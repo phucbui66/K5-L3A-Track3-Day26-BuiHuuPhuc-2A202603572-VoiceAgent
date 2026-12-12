@@ -13,8 +13,8 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 LLM_PROVIDERS = ("openai", "anthropic")
-STT_PROVIDERS = ("openai", "deepgram")
-TTS_PROVIDERS = ("openai", "cartesia")
+STT_PROVIDERS = ("openai", "deepgram", "whisper")
+TTS_PROVIDERS = ("openai", "cartesia", "piper")
 
 # Provider -> biến môi trường chứa API key.
 API_KEY_ENV = {
@@ -29,8 +29,10 @@ DEFAULT_MODELS = {
     ("llm", "anthropic"): "",  # để Pipecat chọn mặc định
     ("stt", "openai"): "gpt-4o-transcribe",
     ("stt", "deepgram"): "nova-3",
+    ("stt", "whisper"): "base",
     ("tts", "openai"): "gpt-realtime-2.1-mini",
     ("tts", "cartesia"): "",  # để Pipecat chọn mặc định
+    ("tts", "piper"): "",
 }
 
 PLACEHOLDER_KEYS = {"", "sk-replace_me", "replace_me"}
@@ -54,8 +56,9 @@ class AgentConfig:
     llm_provider: str = "openai"
     llm_model: str = ""
     llm_base_url: str = ""
+    llm_api_key: str = field(default="", repr=False)
     llm_temperature: float = 0.3
-    llm_max_tokens: int = 300
+    llm_max_tokens: int = 1024
 
     stt_provider: str = "openai"
     stt_model: str = ""
@@ -85,6 +88,10 @@ class AgentConfig:
     def api_key(self, provider: str) -> str:
         return self.api_keys.get(provider, "")
 
+    def llm_key(self) -> str:
+        """Key riêng cho LLM, hoặc fallback về key của provider."""
+        return self.llm_api_key or self.api_key(self.llm_provider)
+
     def validate(self) -> None:
         """Ném ConfigError nếu cấu hình sai. Gom hết lỗi vào một thông báo."""
         errors: list[str] = []
@@ -106,10 +113,18 @@ class AgentConfig:
         if self.tts_provider == "cartesia" and not _looks_like_uuid(self.tts_voice):
             errors.append("TTS_VOICE với cartesia phải là voice id dạng UUID")
 
-        for provider in sorted(self.required_providers()):
+        service_providers = {self.stt_provider, self.tts_provider}
+        for provider in sorted(service_providers):
             env_name = API_KEY_ENV.get(provider)
             if env_name and self.api_key(provider).strip() in PLACEHOLDER_KEYS:
                 errors.append(f"Thiếu {env_name} (provider '{provider}' đang được dùng)")
+
+        if self.llm_key().strip() in PLACEHOLDER_KEYS:
+            env_name = "LLM_API_KEY" if self.llm_api_key else API_KEY_ENV.get(self.llm_provider)
+            if env_name:
+                errors.append(
+                    f"Thiếu {env_name} (provider LLM '{self.llm_provider}' đang được dùng)"
+                )
 
         if errors:
             raise ConfigError("Cấu hình không hợp lệ:\n  - " + "\n  - ".join(errors))
@@ -127,9 +142,11 @@ class AgentConfig:
             f"voice={self.tts_voice} speed={self.tts_speed}",
             "vad": f"stop_secs={self.vad_stop_secs}, confidence={self.vad_confidence}",
             "interruptions": str(self.allow_interruptions),
+            **({"LLM_API_KEY": mask_secret(self.llm_api_key)} if self.llm_api_key else {}),
             **{
                 API_KEY_ENV[p]: mask_secret(self.api_key(p))
-                for p in sorted(self.required_providers())
+                for p in sorted(self.required_providers() | {self.stt_provider, self.tts_provider})
+                if p in API_KEY_ENV
             },
         }
 
@@ -162,8 +179,9 @@ def load_config(env: Mapping[str, str] | None = None) -> AgentConfig:
         llm_provider=get("LLM_PROVIDER", "openai").lower() or "openai",
         llm_model=get("LLM_MODEL"),
         llm_base_url=get("LLM_BASE_URL"),
+        llm_api_key=get("LLM_API_KEY"),
         llm_temperature=_parse(errors, "LLM_TEMPERATURE", get("LLM_TEMPERATURE", "0.3"), float),
-        llm_max_tokens=_parse(errors, "LLM_MAX_TOKENS", get("LLM_MAX_TOKENS", "300"), int),
+        llm_max_tokens=_parse(errors, "LLM_MAX_TOKENS", get("LLM_MAX_TOKENS", "1024"), int),
         stt_provider=get("STT_PROVIDER", "openai").lower() or "openai",
         stt_model=get("STT_MODEL"),
         tts_provider=get("TTS_PROVIDER", "openai").lower() or "openai",
